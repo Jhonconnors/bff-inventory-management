@@ -121,6 +121,15 @@ def require_roles(*roles: str) -> Callable[..., Usuario]:
 	return role_dependency
 
 
+def require_roles_except(*roles: str) -> Callable[..., Usuario]:
+	"""Crea una dependencia que excluye roles específicos sin limitar roles personalizados."""
+	def role_dependency(user: Usuario = Depends(get_current_user)) -> Usuario:
+		if user.rol.nombre in roles:
+			raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Permisos insuficientes")
+		return user
+	return role_dependency
+
+
 def require_authenticated(user: Usuario = Depends(get_current_user)) -> Usuario:
 	"""Permite consultar módulos generales a cualquier usuario autenticado."""
 	return user

@@ -3,10 +3,10 @@
 from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
-from app.core.security import require_authenticated, require_roles
+from app.core.security import require_roles, require_roles_except
 from app.database import get_db
 
-READ = require_authenticated
+READ = require_roles_except("CONSULTA")
 WRITE = require_roles("ADMINISTRADOR", "ENCARGADO_INVENTARIO")
 
 

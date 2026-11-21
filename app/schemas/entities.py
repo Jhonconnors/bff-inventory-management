@@ -127,6 +127,19 @@ class ActivoRead(ORMModel, ActivoFields):
     fecha_registro: datetime
 
 
+class AsignacionPropiaRead(BaseModel):
+    id_activo: int
+    placa: str
+    serie: str
+    tipo_equipo: str
+    marca: str
+    modelo: str
+    estado: str
+    sucursal: str
+    departamento: str
+    custodio: str
+
+
 class AsignacionRequest(BaseModel):
     id_usuario: int = Field(gt=0)
     id_sucursal: int = Field(gt=0)

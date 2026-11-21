@@ -1,6 +1,7 @@
 """Consultas de persistencia para activos tecnológicos."""
 
 from sqlalchemy import or_, select
+from sqlalchemy.orm import joinedload
 
 from app.models.entities import Activo
 from app.repositories.base import BaseRepository
@@ -22,3 +23,22 @@ class ActivoRepository(BaseRepository[Activo]):
 
     def search(self, filters: dict, limit: int, offset: int) -> tuple[list[Activo], int]:
         return self.list(limit, offset, filters)
+
+    def assigned_to_user(self, user_id: int, limit: int, offset: int) -> list[Activo]:
+        statement = (
+            select(Activo)
+            .options(
+                joinedload(Activo.tipo),
+                joinedload(Activo.marca),
+                joinedload(Activo.modelo),
+                joinedload(Activo.estado),
+                joinedload(Activo.sucursal),
+                joinedload(Activo.departamento),
+                joinedload(Activo.usuario),
+            )
+            .where(Activo.id_usuario == user_id)
+            .order_by(Activo.id_activo)
+            .limit(limit)
+            .offset(offset)
+        )
+        return list(self.session.scalars(statement).all())

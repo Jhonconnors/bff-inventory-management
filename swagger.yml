@@ -298,6 +298,7 @@ paths:
       tags:
         - Activos
       summary: Listar activos
+      description: El rol CONSULTA solo recibe activos asignados a su propio usuario.
       responses:
         '200':
           description: Lista activos
@@ -383,6 +384,27 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Activo'
+
+  /activos/asignaciones/mias:
+    get:
+      tags:
+        - Activos
+      summary: Consultar asignaciones del usuario autenticado
+      description: Solo devuelve activos cuyo custodio es el usuario del token. Disponible en modo de solo lectura.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Asignaciones propias
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AsignacionPropia'
+        '401':
+          description: No autorizado
 
   /activos/{id_activo}:
     parameters:
@@ -1090,6 +1112,31 @@ components:
       description: Recurso no encontrado
 
   schemas:
+
+    AsignacionPropia:
+      type: object
+      required: [id_activo, placa, serie, tipo_equipo, marca, modelo, estado, sucursal, departamento, custodio]
+      properties:
+        id_activo:
+          type: integer
+        placa:
+          type: string
+        serie:
+          type: string
+        tipo_equipo:
+          type: string
+        marca:
+          type: string
+        modelo:
+          type: string
+        estado:
+          type: string
+        sucursal:
+          type: string
+        departamento:
+          type: string
+        custodio:
+          type: string
 
     MigrationValidationResponse:
       type: object

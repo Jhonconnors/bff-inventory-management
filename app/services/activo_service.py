@@ -26,6 +26,9 @@ class ActivoService:
     def list(self, limit: int, offset: int):
         return self.repository.list(limit, offset)
 
+    def assigned_to_user(self, user_id: int, limit: int, offset: int):
+        return self.repository.assigned_to_user(user_id, limit, offset)
+
     def get(self, asset_id: int) -> Activo:
         return self.repository.get_or_raise(asset_id)
 
