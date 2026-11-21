@@ -13,6 +13,7 @@ from app.controllers import (
 	auditoria_controller,
 	departamentos_controller,
 	estados_equipo_controller,
+	migraciones_controller,
 	marcas_controller,
 	modelos_controller,
 	roles_controller,
@@ -71,5 +72,6 @@ for controller in (
 	modelos_controller,
 	tipos_equipo_controller,
 	estados_equipo_controller,
+	migraciones_controller,
 ):
 	app.include_router(controller.router, prefix=settings.api_prefix)

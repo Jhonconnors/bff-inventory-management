@@ -20,6 +20,7 @@ tags:
   - name: Modelos
   - name: TiposEquipo
   - name: EstadosEquipo
+  - name: Migración de registros
   - name: Sistema
 
 paths:
@@ -925,6 +926,74 @@ paths:
       responses:
         '204': { description: Estado eliminado }
 
+  /migraciones/registros/validar:
+    post:
+      tags:
+        - Migración de registros
+      summary: Validar estructura de un archivo para migración
+      description: Comprueba columnas, valores y duplicidad de placas/series. Admite CSV UTF-8 y XLSX de hasta 10 MB y 5.000 registros.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Archivo validado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationValidationResponse'
+        '400':
+          description: Estructura o contenido del archivo inválido
+        '401':
+          description: No autorizado
+        '403':
+          description: Permisos insuficientes
+        '422':
+          description: Archivo multipart inválido
+
+  /migraciones/registros/importar:
+    post:
+      tags:
+        - Migración de registros
+      summary: Importar activos desde CSV o Excel
+      description: Revalida el archivo y crea activos y catálogos faltantes en una transacción. Si ocurre un conflicto, no inserta ningún dato.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Registros importados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MigrationImportResponse'
+        '400':
+          description: Estructura o contenido del archivo inválido
+        '401':
+          description: No autorizado
+        '403':
+          description: Permisos insuficientes
+        '409':
+          description: Conflicto con un activo existente
+        '422':
+          description: Archivo multipart inválido
+
   /auditoria:
     get:
       tags:
@@ -1021,6 +1090,35 @@ components:
       description: Recurso no encontrado
 
   schemas:
+
+    MigrationValidationResponse:
+      type: object
+      required: [valido, registros]
+      properties:
+        valido:
+          type: boolean
+        registros:
+          type: integer
+          minimum: 1
+
+    MigrationImportResponse:
+      type: object
+      required: [registros_procesados, marcas, modelos, tipos_equipo, estados, sucursales, departamentos]
+      properties:
+        registros_procesados:
+          type: integer
+        marcas:
+          type: integer
+        modelos:
+          type: integer
+        tipos_equipo:
+          type: integer
+        estados:
+          type: integer
+        sucursales:
+          type: integer
+        departamentos:
+          type: integer
 
     RefreshRequest:
       type: object

@@ -72,6 +72,12 @@ Las cuentas demo usan la contraseña `SigatiDemo123!`:
 
 Importa `MVP Inventario Trazable Postman.json`. La variable `baseUrl` usa por defecto `http://localhost:8000/api/v1`. Ejecuta **Authentication / POST Login** para que Postman guarde el access token y refresh token en las variables de colección. Ajusta las variables `id_*` si los identificadores de tu base de datos no empiezan en 1.
 
+## Migración de registros Excel
+
+El módulo permite importar activos y crear los catálogos faltantes en una sola transacción. Los endpoints `POST /api/v1/migraciones/registros/validar` y `POST /api/v1/migraciones/registros/importar` reciben un archivo multipart en el campo `file`; ambos requieren rol `ADMINISTRADOR` o `ENCARGADO_INVENTARIO`. Se aceptan `.csv` UTF-8 y `.xlsx` (primera hoja), hasta 10 MB y 5.000 registros.
+
+Las columnas requeridas son `placa`, `serie`, `tipo_equipo`, `marca`, `modelo`, `estado`, `sucursal` y `departamento`. `mac` y `posicion_monitor` son opcionales. Encabezados no reconocidos, columnas requeridas ausentes, valores inválidos y placas/series duplicadas rechazan el archivo. La API repite todas las validaciones durante la importación; ante un conflicto de base de datos revierte la transacción completa. Marcas, modelos y los catálogos relacionados se normalizan a Capital Case y se reutilizan sin distinguir mayúsculas/minúsculas.
+
 ## Controllers y tablas
 
 Los controllers reciben y validan requests, delegan la lógica a los services y serializan respuestas. Las operaciones de escritura y sus validaciones están en `app/services`; SQLAlchemy se accede desde los repositories. Las tablas indicadas a continuación usan los nombres singulares del modelo físico.
@@ -89,6 +95,7 @@ Los controllers reciben y validan requests, delegan la lógica a los services y 
 | `modelos_controller` | CRUD de modelos y validación de marca asociada. | `modelo`, `marca`. |
 | `tipos_equipo_controller` | CRUD del catálogo de tipos. | `tipo_equipo`. |
 | `estados_equipo_controller` | CRUD del catálogo de estados. | `estado_equipo`. |
+| `migraciones_controller` | Validación e importación atómica de archivos CSV/XLSX. | `activo`, `marca`, `modelo`, `tipo_equipo`, `estado_equipo`, `sucursal`, `departamento`. |
 | Endpoints de sistema en `main.py` | Health check y versión. | Ninguna tabla. |
 
 `app/` contiene modelos, schemas, controllers, services, repositories, seguridad y configuración. `database/` contiene los scripts SQL para crear y poblar la base, además del Dockerfile de PostgreSQL. `swagger.yml` es la especificación OpenAPI fuente y `MVP Inventario Trazable Postman.json` contiene las solicitudes para probar la API.
