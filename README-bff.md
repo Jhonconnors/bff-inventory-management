@@ -9,7 +9,8 @@ Backend REST para el MVP de gestión de activos tecnológicos. Usa Python 3.12, 
 3. Configura `DATABASE_URL` y `JWT_SECRET_KEY` en el archivo local `.env`. No subas ese archivo al repositorio.
 4. En pgAdmin, si aún no existe la base, conéctate a `postgres` y ejecuta `database/00-crear-base-manual.sql`.
 5. Conéctate a `inventario_tecnologico` y ejecuta `database/01-esquema.sql` una sola vez; crea las tablas y los roles iniciales. Para cargar los usuarios y registros de demostración, ejecuta también `database/02-datos-prueba.sql`.
-6. Inicia FastAPI: `python -m uvicorn app.main:app --reload`.
+6. Inicia el entorno Virtual: `source .venv/Scripts/activate` y para desactivar es `deactivate`
+7. Inicia FastAPI: `python -m uvicorn app.main:app --reload`.
 
 La URL de PostgreSQL tiene el formato `postgresql+psycopg2://USUARIO:CLAVE@HOST:5432/BASE`. La aplicación lee `DATABASE_URL` desde el entorno; el esquema se inicializa con los scripts SQL, no con migraciones automáticas.
 
