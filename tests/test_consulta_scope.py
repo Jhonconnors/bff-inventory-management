@@ -1,6 +1,7 @@
 import unittest
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
@@ -8,7 +9,9 @@ from app.controllers import activos_controller, auditoria_controller, catalog_ro
 from app.core.exceptions import NotFoundError
 from app.core.security import require_roles_except
 from app.database import Base
-from app.models.entities import Activo, Departamento, EstadoEquipo, Marca, Modelo, Rol, Sucursal, TipoEquipo, Usuario
+from app.models.entities import Activo, BitacoraAuditoria, Departamento, EstadoEquipo, Marca, Modelo, Rol, Sucursal, TipoEquipo, Usuario
+from app.repositories.usuario_repository import UsuarioRepository
+from app.services.usuario_service import UsuarioService
 
 
 class ConsultaScopeTests(unittest.TestCase):
@@ -38,9 +41,10 @@ class ConsultaScopeTests(unittest.TestCase):
         device_type = TipoEquipo(nombre="Notebook")
         brand = Marca(nombre="Dell")
         state = EstadoEquipo(nombre="Asignado")
+        available_state = EstadoEquipo(nombre="Disponible en bodega")
         branch = Sucursal(nombre="Casa Matriz")
         department = Departamento(nombre="Tecnologia")
-        self.session.add_all([device_type, brand, state, branch, department])
+        self.session.add_all([device_type, brand, state, available_state, branch, department])
         self.session.flush()
         model = Modelo(nombre="Latitude 5450", id_marca=brand.id_marca)
         self.session.add(model)
@@ -125,6 +129,30 @@ class ConsultaScopeTests(unittest.TestCase):
             with self.subTest(dependency=dependency):
                 with self.assertRaises(HTTPException):
                     dependency(self.consultation_user)
+
+    def test_deactivating_user_returns_assets_and_adds_audit_events(self):
+        user_id = self.consultation_user.id_usuario
+        asset_id = self.own_asset.id_activo
+
+        UsuarioService(UsuarioRepository(self.session)).set_active(
+            user_id,
+            False,
+            self.inventory_user.id_usuario,
+        )
+
+        self.session.refresh(self.consultation_user)
+        self.session.refresh(self.own_asset)
+        event = self.session.scalar(
+            select(BitacoraAuditoria).where(
+                BitacoraAuditoria.id_activo == asset_id,
+                BitacoraAuditoria.accion == "UNASSIGN_USER",
+            )
+        )
+
+        self.assertFalse(self.consultation_user.activo)
+        self.assertIsNone(self.own_asset.id_usuario)
+        self.assertEqual(self.own_asset.estado.nombre, "Disponible en bodega")
+        self.assertIsNotNone(event)
 
 
 if __name__ == "__main__":

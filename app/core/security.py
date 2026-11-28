@@ -69,12 +69,6 @@ def create_access_token(subject: str | int, expires_delta: timedelta | None = No
 	return jwt.encode({"sub": str(subject), "type": "access", "jti": uuid4().hex, "exp": expires}, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def create_refresh_token(subject: str | int) -> str:
-	"""Firma un refresh token JWT de duración extendida."""
-	expires = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
-	return jwt.encode({"sub": str(subject), "type": "refresh", "jti": uuid4().hex, "exp": expires}, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
-
-
 def verify_token(token: str, expected_type: str = "access") -> dict[str, Any]:
 	"""Valida firma, vencimiento y propósito del token."""
 	try:

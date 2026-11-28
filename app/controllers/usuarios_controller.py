@@ -1,9 +1,9 @@
 """Endpoints de administración de usuarios."""
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.core.security import get_current_user, require_roles
+from app.core.security import require_roles
 from app.database import get_db
 from app.models.entities import Usuario
 from app.repositories.usuario_repository import UsuarioRepository
@@ -37,29 +37,15 @@ def get_user(id_usuario: int, session: Session = Depends(get_db), _user: Usuario
 
 
 @router.put("/{id_usuario}", response_model=UsuarioRead)
-def update_user(id_usuario: int, payload: UsuarioUpdate, session: Session = Depends(get_db), _user: Usuario = Depends(ADMIN)):
-    return UsuarioService(UsuarioRepository(session)).update(id_usuario, payload.model_dump(exclude_unset=True))
-
-
-@router.delete(
-    "/{id_usuario}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    responses={
-        status.HTTP_409_CONFLICT: {
-            "description": "El usuario es la cuenta actual, tiene eventos de auditoría o conserva activos asignados"
-        }
-    },
-)
-def delete_user(id_usuario: int, session: Session = Depends(get_db), user: Usuario = Depends(ADMIN)):
-    UsuarioService(UsuarioRepository(session)).delete(id_usuario, user.id_usuario)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+def update_user(id_usuario: int, payload: UsuarioUpdate, session: Session = Depends(get_db), user: Usuario = Depends(ADMIN)):
+    return UsuarioService(UsuarioRepository(session)).update(id_usuario, payload.model_dump(exclude_unset=True), user.id_usuario)
 
 
 @router.patch("/{id_usuario}/activar", response_model=UsuarioRead)
-def activate_user(id_usuario: int, session: Session = Depends(get_db), _user: Usuario = Depends(ADMIN)):
-    return UsuarioService(UsuarioRepository(session)).set_active(id_usuario, True)
+def activate_user(id_usuario: int, session: Session = Depends(get_db), user: Usuario = Depends(ADMIN)):
+    return UsuarioService(UsuarioRepository(session)).set_active(id_usuario, True, user.id_usuario)
 
 
 @router.patch("/{id_usuario}/desactivar", response_model=UsuarioRead)
-def deactivate_user(id_usuario: int, session: Session = Depends(get_db), _user: Usuario = Depends(ADMIN)):
-    return UsuarioService(UsuarioRepository(session)).set_active(id_usuario, False)
+def deactivate_user(id_usuario: int, session: Session = Depends(get_db), user: Usuario = Depends(ADMIN)):
+    return UsuarioService(UsuarioRepository(session)).set_active(id_usuario, False, user.id_usuario)

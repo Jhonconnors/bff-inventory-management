@@ -1,6 +1,6 @@
 """Endpoints CRUD para roles."""
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.security import require_roles
@@ -32,8 +32,3 @@ def get_role(id_rol: int, session: Session = Depends(get_db), _user=Depends(READ
 def update_role(id_rol: int, payload: RolCreate, session: Session = Depends(get_db), _user=Depends(ADMIN)):
     return RolService(session).update(id_rol, payload.model_dump())
 
-
-@router.delete("/{id_rol}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_role(id_rol: int, session: Session = Depends(get_db), _user=Depends(ADMIN)):
-    RolService(session).delete(id_rol)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

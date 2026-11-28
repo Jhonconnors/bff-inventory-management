@@ -45,25 +45,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
 
-  /authentication/refresh:
+  /authentication/extend:
     post:
-      security: []
       tags:
         - Authentication
-      summary: Renovar token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshRequest'
+      summary: Extender la sesión con el access token actual
       responses:
         '200':
-          description: Token renovado
+          description: Nuevo access token emitido
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LoginResponse'
+                $ref: '#/components/schemas/AccessTokenResponse'
 
   /authentication/me:
     get:
@@ -82,16 +75,10 @@ paths:
     post:
       tags:
         - Authentication
-      summary: Revocar access token y refresh token
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RefreshRequest'
+      summary: Revocar access token
       responses:
         '200':
-          description: Tokens revocados hasta su expiración
+          description: Token revocado hasta su expiración
 
   /usuarios:
     get:
@@ -163,16 +150,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Usuario'
-
-    delete:
-      tags:
-        - Usuarios
-      summary: Eliminar usuario permanentemente
-      responses:
-        '204':
-          description: Usuario eliminado
-        '409':
-          description: No se puede eliminar si conserva eventos de auditoría o activos asignados; en ese caso, desactívelo
 
   /usuarios/{id_usuario}/activar:
     parameters:
@@ -284,14 +261,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Rol'
-
-    delete:
-      tags:
-        - Roles
-      summary: Eliminar rol
-      responses:
-        '204':
-          description: Rol eliminado
 
   /activos:
     get:
@@ -1167,13 +1136,6 @@ components:
         departamentos:
           type: integer
 
-    RefreshRequest:
-      type: object
-      required: [refresh_token]
-      properties:
-        refresh_token:
-          type: string
-
     Rol:
       type: object
       properties:
@@ -1263,14 +1225,23 @@ components:
 
     LoginResponse:
       type: object
-      required: [access_token, refresh_token, token_type]
+      required: [access_token, token_type]
       properties:
         access_token:
           type: string
           minLength: 12
           maxLength: 255
-        refresh_token:
+        token_type:
           type: string
+
+    AccessTokenResponse:
+      type: object
+      required: [access_token, token_type]
+      properties:
+        access_token:
+          type: string
+          minLength: 12
+          maxLength: 255
         token_type:
           type: string
 

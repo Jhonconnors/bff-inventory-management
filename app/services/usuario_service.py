@@ -1,11 +1,13 @@
 """Casos de uso para administración de usuarios."""
 
+import json
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import hash_password
-from app.models.entities import Activo, BitacoraAuditoria, Rol, Usuario
+from app.models.entities import Activo, BitacoraAuditoria, EstadoEquipo, Rol, Usuario
 from app.repositories.usuario_repository import UsuarioRepository
 
 
@@ -37,8 +39,13 @@ class UsuarioService:
             self.session.rollback()
             raise ConflictError("El correo ya está registrado") from exc
 
-    def update(self, user_id: int, values: dict):
+    def update(self, user_id: int, values: dict, actor_id: int):
         user = self.repository.get_or_raise(user_id)
+        if user_id == actor_id:
+            if values.get("activo") is False:
+                raise ConflictError("No puedes desactivar tu propia cuenta")
+            if "id_rol" in values and values["id_rol"] != user.id_rol:
+                raise ConflictError("No puedes cambiarte el rol a ti mismo")
         if self.session.get(Rol, values["id_rol"]) is None:
             raise NotFoundError("El rol indicado no existe")
         values["correo"] = values["correo"].lower()
@@ -53,11 +60,50 @@ class UsuarioService:
             self.session.rollback()
             raise ConflictError("El correo ya está registrado") from exc
 
-    def set_active(self, user_id: int, active: bool):
+    def set_active(self, user_id: int, active: bool, actor_id: int):
         user = self.repository.get_or_raise(user_id)
-        user.activo = active
-        self.session.commit()
-        return user
+        if user_id == actor_id and not active:
+            raise ConflictError("No puedes desactivar tu propia cuenta")
+        if active:
+            user.activo = True
+            self.session.commit()
+            return user
+
+        try:
+            assigned_assets = list(self.session.scalars(
+                select(Activo).where(Activo.id_usuario == user_id)
+            ).all())
+            available = self.session.scalar(
+                select(EstadoEquipo).where(EstadoEquipo.nombre.ilike("Disponible en bodega")).limit(1)
+            )
+            for asset in assigned_assets:
+                before = {
+                    "id_usuario": asset.id_usuario,
+                    "id_estado": asset.id_estado,
+                }
+                asset.id_usuario = None
+                if available is not None:
+                    asset.id_estado = available.id_estado
+                details = {
+                    "antes": before,
+                    "despues": {
+                        "id_usuario": None,
+                        "id_estado": available.id_estado if available is not None else asset.id_estado,
+                    },
+                    "motivo": f"Usuario {user.nombre} desactivado",
+                }
+                self.session.add(BitacoraAuditoria(
+                    accion="UNASSIGN_USER",
+                    detalle=json.dumps(details, ensure_ascii=False),
+                    id_activo=asset.id_activo,
+                    id_usuario=actor_id,
+                ))
+            user.activo = False
+            self.session.commit()
+            return user
+        except Exception:
+            self.session.rollback()
+            raise
 
     def delete(self, user_id: int, actor_id: int) -> None:
         if user_id == actor_id:

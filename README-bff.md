@@ -71,7 +71,7 @@ Las cuentas demo usan la contraseña `SigatiDemo123!`:
 
 ## Postman
 
-Importa `MVP Inventario Trazable Postman.json`. La variable `baseUrl` usa por defecto `http://localhost:8000/api/v1`. Ejecuta **Authentication / POST Login** para que Postman guarde el access token y refresh token en las variables de colección. Ajusta las variables `id_*` si los identificadores de tu base de datos no empiezan en 1.
+Importa `MVP Inventario Trazable Postman.json`. La variable `baseUrl` usa por defecto `http://localhost:8000/api/v1`. Ejecuta **Authentication / POST Login** para que Postman guarde el access token en la variable de colección. Ajusta las variables `id_*` si los identificadores de tu base de datos no empiezan en 1.
 
 ## Migración de registros Excel
 
@@ -101,7 +101,7 @@ Los controllers reciben y validan requests, delegan la lógica a los services y 
 
 `app/` contiene modelos, schemas, controllers, services, repositories, seguridad y configuración. `database/` contiene los scripts SQL para crear y poblar la base, además del Dockerfile de PostgreSQL. `swagger.yml` es la especificación OpenAPI fuente y `MVP Inventario Trazable Postman.json` contiene las solicitudes para probar la API.
 
-En usuarios, `PATCH /api/v1/usuarios/{id_usuario}/desactivar` conserva la cuenta y la oculta de las consultas de usuarios activos. `DELETE /api/v1/usuarios/{id_usuario}` la elimina permanentemente solo si no tiene eventos de auditoría ni activos asignados; el usuario autenticado tampoco puede eliminar su propia cuenta. Para conservar referencias históricas, desactiva en vez de eliminar cuentas que ya tengan actividad.
+En usuarios, `PATCH /api/v1/usuarios/{id_usuario}/desactivar` conserva la cuenta, retira sus asignaciones y la excluye de las consultas predeterminadas. No existe eliminación permanente de usuarios desde la API actual. Un administrador tampoco puede desactivar su propia cuenta ni cambiarse el rol.
 
 Los roles predefinidos son `ADMINISTRADOR`, `ENCARGADO_INVENTARIO` y `CONSULTA`. `ADMINISTRADOR` tiene acceso total; `ENCARGADO_INVENTARIO` puede realizar operaciones de activos y catálogos y consultar usuarios y roles, sin modificarlos. `CONSULTA` solo puede consultar sus propios activos asignados mediante `GET /api/v1/activos/asignaciones/mias`; las búsquedas y consultas de activos también se limitan a ese usuario. No puede consultar catálogos, auditoría ni historiales, y no tiene permisos de escritura. Estas reglas se validan en los endpoints y sustituyen cualquier descripción general previa de la autorización en este documento.
 
@@ -109,8 +109,10 @@ El listado de usuarios oculta cuentas inactivas de forma predeterminada. Los adm
 
 ## Seguridad y alcance
 
-La API usa JWT bearer. `CONSULTA` tiene acceso de solo lectura a las asignaciones propias; las operaciones de escritura de activos están restringidas a `ADMINISTRADOR` y `ENCARGADO_INVENTARIO`. Logout requiere el access token en el header Bearer y el refresh token en el body, y revoca ambos. La lista de revocación vive en memoria: es adecuada para el proceso único del MVP, pero se pierde al reiniciar y no se comparte entre múltiples workers/instancias. Para desplegar escalado horizontal debe sustituirse por almacenamiento compartido. La bitácora es inmutable desde la API y las modificaciones de activos insertan su evento en la misma transacción.
+La API usa JWT bearer. `CONSULTA` tiene acceso de solo lectura a las asignaciones propias; las operaciones de escritura de activos están restringidas a `ADMINISTRADOR` y `ENCARGADO_INVENTARIO`. Logout requiere el access token en el header Bearer y revoca ese token. El frontend muestra una confirmación 25 segundos antes de la expiración y puede emitir un nuevo access token mediante `POST /authentication/extend`. La lista de revocación vive en memoria: es adecuada para el proceso único del MVP, pero se pierde al reiniciar y no se comparte entre múltiples workers/instancias. Para desplegar escalado horizontal debe sustituirse por almacenamiento compartido. La bitácora es inmutable desde la API y las modificaciones de activos insertan su evento en la misma transacción.
 
 Las contraseñas aceptan hasta 255 caracteres. Los hashes nuevos usan bcrypt con prehash SHA-256 versionado; los hashes bcrypt existentes continúan verificándose.
+
+Los usuarios no se eliminan permanentemente desde la interfaz ni desde los endpoints existentes. Al desactivarlos, sus activos asignados pasan a `Sin asignar`, reciben estado disponible cuando existe esa catalogación y cada activo genera un evento `UNASSIGN_USER` en la bitácora. Un administrador no puede desactivar su propia cuenta ni cambiarse el rol. Los roles no se eliminan desde la interfaz y pueden seguir editándose sin modificar el esquema de base de datos.
 
 El MVP no incluye dashboard gerencial, QR, alertas de obsolescencia ni funciones predictivas.

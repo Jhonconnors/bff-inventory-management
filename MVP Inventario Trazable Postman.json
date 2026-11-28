@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "MVP Inventario Trazable",
-    "description": "Coleccion Postman para la API MVP Inventario Trazable. Importe este JSON y configure baseUrl e IDs segun la base de datos. El login guarda accessToken y refreshToken automaticamente. Cuenta demo: sigati.admin@example.com / SigatiDemo123!",
+    "description": "Coleccion Postman para la API MVP Inventario Trazable. Importe este JSON y configure baseUrl e IDs segun la base de datos. El login guarda accessToken automaticamente. Cuenta demo: sigati.admin@example.com / SigatiDemo123!",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -17,7 +17,6 @@
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8000/api/v1", "type": "string" },
     { "key": "accessToken", "value": "", "type": "string" },
-    { "key": "refreshToken", "value": "", "type": "string" },
     { "key": "id_usuario", "value": "1", "type": "string" },
     { "key": "id_rol", "value": "1", "type": "string" },
     { "key": "id_activo", "value": "1", "type": "string" },
@@ -45,8 +44,7 @@
                 "exec": [
                   "pm.test('Login exitoso', function () { pm.response.to.have.status(200); });",
                   "const data = pm.response.json();",
-                  "pm.collectionVariables.set('accessToken', data.access_token);",
-                  "pm.collectionVariables.set('refreshToken', data.refresh_token);"
+                  "pm.collectionVariables.set('accessToken', data.access_token);"
                 ]
               }
             }
@@ -64,31 +62,24 @@
           }
         },
         {
-          "name": "POST Refresh",
+          "name": "POST Extend",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Refresh exitoso', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Extension exitosa', function () { pm.response.to.have.status(200); });",
                   "const data = pm.response.json();",
-                  "pm.collectionVariables.set('accessToken', data.access_token);",
-                  "pm.collectionVariables.set('refreshToken', data.refresh_token);"
+                  "pm.collectionVariables.set('accessToken', data.access_token);"
                 ]
               }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refresh_token\": \"{{refreshToken}}\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
-            "url": "{{baseUrl}}/authentication/refresh"
+            "header": [],
+            "url": "{{baseUrl}}/authentication/extend"
           }
         },
         {
@@ -101,7 +92,6 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "  pm.collectionVariables.unset('accessToken');",
-                  "  pm.collectionVariables.unset('refreshToken');",
                   "}"
                 ]
               }
@@ -109,12 +99,7 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"refresh_token\": \"{{refreshToken}}\"\n}",
-              "options": { "raw": { "language": "json" } }
-            },
+            "header": [],
             "url": "{{baseUrl}}/authentication/logout"
           }
         },
