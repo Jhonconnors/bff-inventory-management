@@ -2,6 +2,7 @@
 
 from sqlalchemy import select
 
+from app.core.normalization import case_insensitive_equal
 from app.models.entities import Usuario
 from app.repositories.base import BaseRepository
 
@@ -11,4 +12,9 @@ class UsuarioRepository(BaseRepository[Usuario]):
         super().__init__(session, Usuario, "id_usuario")
 
     def by_email(self, correo: str) -> Usuario | None:
-        return self.session.scalar(select(Usuario).where(Usuario.correo == correo.lower()))
+        matches = list(self.session.scalars(
+            select(Usuario)
+            .where(case_insensitive_equal(Usuario.correo, correo))
+            .limit(2)
+        ))
+        return matches[0] if len(matches) == 1 else None

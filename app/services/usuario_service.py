@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions import ConflictError, NotFoundError
+from app.core.normalization import case_insensitive_equal
 from app.core.security import hash_password
 from app.models.entities import Activo, BitacoraAuditoria, EstadoEquipo, Rol, Usuario
 from app.repositories.usuario_repository import UsuarioRepository
@@ -29,7 +30,8 @@ class UsuarioService:
     def create(self, values: dict):
         if self.session.get(Rol, values["id_rol"]) is None:
             raise NotFoundError("El rol indicado no existe")
-        values["correo"] = values["correo"].lower()
+        values["correo"] = values["correo"].strip().casefold()
+        self._validate_email_unique(values["correo"])
         values["password_hash"] = hash_password(values.pop("password"))
         try:
             user = self.repository.add(values)
@@ -48,7 +50,8 @@ class UsuarioService:
                 raise ConflictError("No puedes cambiarte el rol a ti mismo")
         if self.session.get(Rol, values["id_rol"]) is None:
             raise NotFoundError("El rol indicado no existe")
-        values["correo"] = values["correo"].lower()
+        values["correo"] = values["correo"].strip().casefold()
+        self._validate_email_unique(values["correo"], exclude_user_id=user_id)
         password = values.pop("password", None)
         if password:
             values["password_hash"] = hash_password(password)
@@ -59,6 +62,15 @@ class UsuarioService:
         except IntegrityError as exc:
             self.session.rollback()
             raise ConflictError("El correo ya está registrado") from exc
+
+    def _validate_email_unique(self, correo: str, exclude_user_id: int | None = None) -> None:
+        statement = select(Usuario.id_usuario).where(
+            case_insensitive_equal(Usuario.correo, correo)
+        )
+        if exclude_user_id is not None:
+            statement = statement.where(Usuario.id_usuario != exclude_user_id)
+        if self.session.scalar(statement.limit(1)) is not None:
+            raise ConflictError("El correo ya está registrado")
 
     def set_active(self, user_id: int, active: bool, actor_id: int):
         user = self.repository.get_or_raise(user_id)

@@ -15,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, ConflictError
+from app.core.normalization import case_insensitive_equal
 from app.models.entities import Activo, Departamento, EstadoEquipo, Marca, Modelo, Sucursal, TipoEquipo
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
@@ -106,6 +107,7 @@ def parse_import_file(filename: str, content: bytes) -> list[dict[str, str]]:
     parsed: list[dict[str, str]] = []
     seen_plates: set[str] = set()
     seen_serials: set[str] = set()
+    seen_macs: set[str] = set()
 
     for row_number, values in rows[1:]:
         if not any(_clean_cell(value) for value in values):
@@ -144,12 +146,17 @@ def parse_import_file(filename: str, content: bytes) -> list[dict[str, str]]:
 
         plate_key = record["placa"].casefold()
         serial_key = record["serie"].casefold()
+        mac_key = record.get("mac", "").casefold()
         if plate_key in seen_plates:
             raise AppError(f"La placa '{record['placa']}' está duplicada en el archivo (fila {row_number}).")
         if serial_key in seen_serials:
             raise AppError(f"La serie '{record['serie']}' está duplicada en el archivo (fila {row_number}).")
+        if mac_key and mac_key in seen_macs:
+            raise AppError(f"La dirección MAC '{record['mac']}' está duplicada en el archivo (fila {row_number}).")
         seen_plates.add(plate_key)
         seen_serials.add(serial_key)
+        if mac_key:
+            seen_macs.add(mac_key)
         parsed.append(record)
 
     if not parsed:
@@ -165,7 +172,9 @@ def _title_case(value: str) -> str:
 
 def _find_or_create(session: Session, entity_type, name: str, **filters):
     normalized = _title_case(name)
-    query = select(entity_type).where(func.lower(func.trim(entity_type.nombre)) == normalized.casefold())
+    query = select(entity_type).where(
+        case_insensitive_equal(entity_type.nombre, normalized)
+    )
     for field, value in filters.items():
         query = query.where(getattr(entity_type, field) == value)
     entity = session.scalar(query)
@@ -179,14 +188,30 @@ def _find_or_create(session: Session, entity_type, name: str, **filters):
 
 def import_records(session: Session, records: list[dict[str, str]]) -> dict[str, int]:
     """Crea los catálogos faltantes e inserta todos los activos en una transacción."""
-    plates = [record["placa"] for record in records]
-    serials = [record["serie"] for record in records]
-    existing_plate = session.scalar(select(Activo.placa).where(Activo.placa.in_(plates)).limit(1))
-    existing_serial = session.scalar(select(Activo.serie).where(Activo.serie.in_(serials)).limit(1))
+    plate_keys = [record["placa"].strip().upper() for record in records]
+    serial_keys = [record["serie"].strip().upper() for record in records]
+    mac_keys = [record["mac"].strip().upper() for record in records if record.get("mac", "").strip()]
+    existing_plate = session.scalar(
+        select(Activo.placa)
+        .where(func.upper(func.trim(Activo.placa)).in_(plate_keys))
+        .limit(1)
+    )
+    existing_serial = session.scalar(
+        select(Activo.serie)
+        .where(func.upper(func.trim(Activo.serie)).in_(serial_keys))
+        .limit(1)
+    )
+    existing_mac = session.scalar(
+        select(Activo.mac)
+        .where(func.upper(func.trim(Activo.mac)).in_(mac_keys))
+        .limit(1)
+    ) if mac_keys else None
     if existing_plate:
         raise ConflictError(f"La placa '{existing_plate}' ya está registrada.")
     if existing_serial:
         raise ConflictError(f"La serie '{existing_serial}' ya está registrada.")
+    if existing_mac:
+        raise ConflictError(f"La dirección MAC '{existing_mac}' ya está registrada.")
 
     created = {"marcas": 0, "modelos": 0, "tipos_equipo": 0, "estados": 0, "sucursales": 0, "departamentos": 0}
     cache: dict[tuple[Any, ...], Any] = {}

@@ -5,6 +5,7 @@ from getpass import getpass
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import select
 
+from app.core.normalization import case_insensitive_equal
 from app.core.security import hash_password
 from app.database import SessionLocal
 from app.models.entities import Rol, Usuario
@@ -14,7 +15,11 @@ def main() -> None:
     """Solicita datos por consola y crea el administrador inicial."""
     session = SessionLocal()
     try:
-        admin_role = session.scalar(select(Rol).where(Rol.nombre == "ADMINISTRADOR"))
+        admin_role = session.scalar(
+            select(Rol)
+            .where(case_insensitive_equal(Rol.nombre, "ADMINISTRADOR"))
+            .limit(1)
+        )
         if admin_role is None:
             admin_role = Rol(nombre="ADMINISTRADOR")
             session.add(admin_role)
@@ -26,7 +31,7 @@ def main() -> None:
         name = input("Nombre del administrador: ").strip()
         raw_email = input("Correo: ").strip()
         try:
-            email = str(TypeAdapter(EmailStr).validate_python(raw_email)).lower()
+            email = str(TypeAdapter(EmailStr).validate_python(raw_email)).strip().casefold()
         except ValidationError as exc:
             raise ValueError("El correo no tiene un formato válido") from exc
         password = getpass("Contraseña (mínimo 12 caracteres): ")
@@ -37,7 +42,11 @@ def main() -> None:
             raise ValueError("La contraseña debe contener entre 12 y 128 caracteres")
         if password != confirmation:
             raise ValueError("Las contraseñas no coinciden")
-        if session.scalar(select(Usuario.id_usuario).where(Usuario.correo == email)) is not None:
+        if session.scalar(
+            select(Usuario.id_usuario).where(
+                case_insensitive_equal(Usuario.correo, email)
+            ).limit(1)
+        ) is not None:
             raise ValueError("El correo ya está registrado")
 
         session.add(Usuario(nombre=name, correo=email, password_hash=hash_password(password), activo=True, id_rol=admin_role.id_rol))

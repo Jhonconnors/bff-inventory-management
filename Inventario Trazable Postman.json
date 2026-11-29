@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "MVP Inventario Trazable",
-    "description": "Coleccion Postman para la API MVP Inventario Trazable. Importe este JSON y configure baseUrl e IDs segun la base de datos. El login guarda accessToken automaticamente. Cuenta demo: sigati.admin@example.com / SigatiDemo123!",
+    "name": "Inventario Trazable",
+    "description": "Coleccion Postman para la API Inventario Trazable. Importe este JSON y configure baseUrl e IDs segun la base de datos. El login guarda accessToken automaticamente. Cuenta demo: sigati.admin@example.com / SigatiDemo123!",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {

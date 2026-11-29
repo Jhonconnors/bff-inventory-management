@@ -38,7 +38,7 @@ class ConsultaScopeTests(unittest.TestCase):
         )
         self.session.add_all([self.consultation_user, self.inventory_user])
 
-        device_type = TipoEquipo(nombre="Notebook")
+        device_type = TipoEquipo(id_tipo=1, nombre="Notebook")
         brand = Marca(nombre="Dell")
         state = EstadoEquipo(nombre="Asignado")
         available_state = EstadoEquipo(nombre="Disponible en bodega")
@@ -46,7 +46,7 @@ class ConsultaScopeTests(unittest.TestCase):
         department = Departamento(nombre="Tecnologia")
         self.session.add_all([device_type, brand, state, available_state, branch, department])
         self.session.flush()
-        model = Modelo(nombre="Latitude 5450", id_marca=brand.id_marca)
+        model = Modelo(id_modelo=1, nombre="Latitude 5450", id_marca=brand.id_marca)
         self.session.add(model)
         self.session.flush()
         self.own_asset = Activo(

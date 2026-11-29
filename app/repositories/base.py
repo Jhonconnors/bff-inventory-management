@@ -20,7 +20,8 @@ class BaseRepository(Generic[ModelT]):
         self.id_field = id_field
 
     def get(self, entity_id: int) -> ModelT | None:
-        return self.session.get(self.model, entity_id)
+        id_column = getattr(self.model, self.id_field)
+        return self.session.scalar(select(self.model).where(id_column == entity_id))
 
     def get_or_raise(self, entity_id: int) -> ModelT:
         entity = self.get(entity_id)

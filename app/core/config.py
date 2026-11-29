@@ -9,12 +9,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
 	"""Parámetros centralizados del servicio."""
 
-	app_name: str = "MVP Inventario Trazable"
+	app_name: str = "Inventario Trazable"
 	api_prefix: str = "/api/v1"
 	database_url: str = Field(min_length=1)
 	jwt_secret_key: str = Field(default="local-development-only-change-this-secret-32", min_length=32)
 	jwt_algorithm: str = "HS256"
-	access_token_expire_minutes: int = 5
+	access_token_expire_minutes: int = 10
 	cors_origins: list[str] = ["http://localhost:3000"]
 
 	model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")

@@ -1,4 +1,4 @@
-"""API del proyecto MVP Inventario Trazable."""
+"""API del proyecto Inventario Trazable."""
 
 import logging
 

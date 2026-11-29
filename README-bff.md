@@ -1,6 +1,6 @@
-# MVP Inventario Trazable
+# Inventario Trazable
 
-Backend REST para el MVP de gestión de activos tecnológicos. Usa Python 3.12, FastAPI, Pydantic v2, SQLAlchemy y PostgreSQL. La API se publica bajo `/api/v1`.
+Backend REST para el de gestión de activos tecnológicos. Usa Python 3.12, FastAPI, Pydantic v2, SQLAlchemy y PostgreSQL. La API se publica bajo `/api/v1`.
 
 ## Inicio local
 
@@ -8,7 +8,7 @@ Backend REST para el MVP de gestión de activos tecnológicos. Usa Python 3.12, 
 2. Instala dependencias: `python -m pip install -r requirements.txt`.
 3. Configura `DATABASE_URL` y `JWT_SECRET_KEY` en el archivo local `.env`. No subas ese archivo al repositorio.
 4. En pgAdmin, si aún no existe la base, conéctate a `postgres` y ejecuta `database/00-crear-base-manual.sql`.
-5. Conéctate a `inventario_tecnologico` y ejecuta `database/01-esquema.sql` una sola vez; crea las tablas y los roles iniciales. Para cargar los usuarios y registros de demostración, ejecuta también `database/02-datos-prueba.sql`.
+5. Conéctate a `inventario_tecnologico` y ejecuta `database/01-esquema.sql` una sola vez; crea las tablas y los roles iniciales. Para cargar los usuarios y registros de demostración, ejecuta también `database/02-datos-prueba.sql`. Estas restricciones se aplican al crear una base nueva; una base existente requiere actualizar el esquema en PostgreSQL antes de usar los cambios.
 6. Inicia el entorno Virtual: `source .venv/Scripts/activate` y para desactivar es `deactivate`
 7. Inicia FastAPI: `python -m uvicorn app.main:app --reload`.
 
@@ -39,7 +39,7 @@ La documentación interactiva está en `http://localhost:8000/docs`; el health c
    docker compose up --build -d
    ```
 
-   El servicio `db` construye la imagen desde `database/Dockerfile`, crea la base definida por `POSTGRES_DB` y ejecuta `01-esquema.sql` y `02-datos-prueba.sql` en una base nueva. El servicio `api` espera a que la base esté saludable y luego inicia FastAPI. El servicio `frontend` construye el MFE y Nginx reenvía `/api` al backend.
+   El servicio `db` construye la imagen desde `database/Dockerfile`, crea la base definida por `POSTGRES_DB` y ejecuta `01-esquema.sql` y `02-datos-prueba.sql` en una base nueva. Los scripts de inicialización no se ejecutan sobre volúmenes existentes; actualiza su esquema en PostgreSQL antes de usar los cambios. El servicio `api` espera a que la base esté saludable y luego inicia FastAPI. El servicio `frontend` construye el MFE y Nginx reenvía `/api` al backend.
 6. Comprueba el estado:
 
    ```powershell
@@ -71,7 +71,7 @@ Las cuentas demo usan la contraseña `SigatiDemo123!`:
 
 ## Postman
 
-Importa `MVP Inventario Trazable Postman.json`. La variable `baseUrl` usa por defecto `http://localhost:8000/api/v1`. Ejecuta **Authentication / POST Login** para que Postman guarde el access token en la variable de colección. Ajusta las variables `id_*` si los identificadores de tu base de datos no empiezan en 1.
+Importa `Inventario Trazable Postman.json`. La variable `baseUrl` usa por defecto `http://localhost:8000/api/v1`. Ejecuta **Authentication / POST Login** para que Postman guarde el access token en la variable de colección. Ajusta las variables `id_*` si los identificadores de tu base de datos no empiezan en 1.
 
 ## Migración de registros Excel
 
@@ -99,7 +99,7 @@ Los controllers reciben y validan requests, delegan la lógica a los services y 
 | `migraciones_controller` | Validación e importación atómica de archivos CSV/XLSX. | `activo`, `marca`, `modelo`, `tipo_equipo`, `estado_equipo`, `sucursal`, `departamento`. |
 | Endpoints de sistema en `main.py` | Health check y versión. | Ninguna tabla. |
 
-`app/` contiene modelos, schemas, controllers, services, repositories, seguridad y configuración. `database/` contiene los scripts SQL para crear y poblar la base, además del Dockerfile de PostgreSQL. `swagger.yml` es la especificación OpenAPI fuente y `MVP Inventario Trazable Postman.json` contiene las solicitudes para probar la API.
+`app/` contiene modelos, schemas, controllers, services, repositories, seguridad y configuración. `database/` contiene los scripts SQL para crear y poblar la base, además del Dockerfile de PostgreSQL. `swagger.yml` es la especificación OpenAPI fuente y `Inventario Trazable Postman.json` contiene las solicitudes para probar la API.
 
 En usuarios, `PATCH /api/v1/usuarios/{id_usuario}/desactivar` conserva la cuenta, retira sus asignaciones y la excluye de las consultas predeterminadas. No existe eliminación permanente de usuarios desde la API actual. Un administrador tampoco puede desactivar su propia cuenta ni cambiarse el rol.
 
@@ -109,10 +109,10 @@ El listado de usuarios oculta cuentas inactivas de forma predeterminada. Los adm
 
 ## Seguridad y alcance
 
-La API usa JWT bearer. `CONSULTA` tiene acceso de solo lectura a las asignaciones propias; las operaciones de escritura de activos están restringidas a `ADMINISTRADOR` y `ENCARGADO_INVENTARIO`. Logout requiere el access token en el header Bearer y revoca ese token. El frontend muestra una confirmación 25 segundos antes de la expiración y puede emitir un nuevo access token mediante `POST /authentication/extend`. La lista de revocación vive en memoria: es adecuada para el proceso único del MVP, pero se pierde al reiniciar y no se comparte entre múltiples workers/instancias. Para desplegar escalado horizontal debe sustituirse por almacenamiento compartido. La bitácora es inmutable desde la API y las modificaciones de activos insertan su evento en la misma transacción.
+La API usa JWT bearer. `CONSULTA` tiene acceso de solo lectura a las asignaciones propias; las operaciones de escritura de activos están restringidas a `ADMINISTRADOR` y `ENCARGADO_INVENTARIO`. Logout requiere el access token en el header Bearer y revoca ese token. El frontend muestra una confirmación 25 segundos antes de la expiración y puede emitir un nuevo access token mediante `POST /authentication/extend`. La lista de revocación vive en memoria: es adecuada para el proceso único del, pero se pierde al reiniciar y no se comparte entre múltiples workers/instancias. Para desplegar escalado horizontal debe sustituirse por almacenamiento compartido. La bitácora es inmutable desde la API y las modificaciones de activos insertan su evento en la misma transacción.
 
 Las contraseñas aceptan hasta 255 caracteres. Los hashes nuevos usan bcrypt con prehash SHA-256 versionado; los hashes bcrypt existentes continúan verificándose.
 
 Los usuarios no se eliminan permanentemente desde la interfaz ni desde los endpoints existentes. Al desactivarlos, sus activos asignados pasan a `Sin asignar`, reciben estado disponible cuando existe esa catalogación y cada activo genera un evento `UNASSIGN_USER` en la bitácora. Un administrador no puede desactivar su propia cuenta ni cambiarse el rol. Los roles no se eliminan desde la interfaz y pueden seguir editándose sin modificar el esquema de base de datos.
 
-El MVP no incluye dashboard gerencial, QR, alertas de obsolescencia ni funciones predictivas.
+El no incluye dashboard gerencial, QR, alertas de obsolescencia ni funciones predictivas.

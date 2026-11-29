@@ -3,6 +3,7 @@
 from sqlalchemy import or_, select
 from sqlalchemy.orm import joinedload
 
+from app.core.normalization import case_insensitive_equal
 from app.models.entities import Activo
 from app.repositories.base import BaseRepository
 
@@ -11,15 +12,31 @@ class ActivoRepository(BaseRepository[Activo]):
     def __init__(self, session):
         super().__init__(session, Activo, "id_activo")
 
-    def duplicate(self, placa: str, serie: str, exclude_id: int | None = None) -> str | None:
-        conditions = [Activo.placa == placa, Activo.serie == serie]
+    def duplicate(
+        self,
+        placa: str,
+        serie: str,
+        mac: str | None = None,
+        exclude_id: int | None = None,
+    ) -> str | None:
+        conditions = [
+            case_insensitive_equal(Activo.placa, placa),
+            case_insensitive_equal(Activo.serie, serie),
+        ]
+        if mac and mac.strip():
+            conditions.append(case_insensitive_equal(Activo.mac, mac))
+
         statement = select(Activo).where(or_(*conditions))
         if exclude_id is not None:
             statement = statement.where(Activo.id_activo != exclude_id)
-        existing = self.session.scalar(statement)
+        existing = self.session.scalar(statement.limit(1))
         if existing is None:
             return None
-        return "placa" if existing.placa == placa else "serie"
+        if existing.placa.strip().upper() == placa.strip().upper():
+            return "placa"
+        if existing.serie.strip().upper() == serie.strip().upper():
+            return "serie"
+        return "dirección MAC"
 
     def search(self, filters: dict, limit: int, offset: int) -> tuple[list[Activo], int]:
         return self.list(limit, offset, filters)

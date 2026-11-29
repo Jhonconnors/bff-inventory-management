@@ -1,9 +1,9 @@
 openapi: 3.0.3
 
 info:
-  title: MVP Inventario Trazable
+  title: Inventario Trazable
   version: 1.0.0
-  description: API del proyecto MVP Inventario Trazable para gestión de activos tecnológicos.
+  description: API del proyecto Inventario Trazable para gestión de activos tecnológicos.
 
 servers:
   - url: http://localhost:8000/api/v1

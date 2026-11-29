@@ -43,14 +43,19 @@ class ActivoService:
         self._validate_asset(values)
         self._validate_user(values.get("id_usuario"))
         self._validate_assigned_state(values["id_estado"], values.get("id_usuario"))
-        self._ensure_unique(values["placa"], values["serie"])
+        self._ensure_unique(values["placa"], values["serie"], values.get("mac"))
         return self._mutate("CREATE", actor_id, lambda: self.repository.add(values), {"activo": values})
 
     def update(self, asset_id: int, values: dict, actor_id: int) -> Activo:
         self._validate_asset(values)
         self._validate_user(values.get("id_usuario"))
         self._validate_assigned_state(values["id_estado"], values.get("id_usuario"))
-        self._ensure_unique(values["placa"], values["serie"], asset_id)
+        self._ensure_unique(
+            values["placa"],
+            values["serie"],
+            values.get("mac"),
+            exclude_id=asset_id,
+        )
         asset = self.get(asset_id)
         previous = self._asset_snapshot(asset)
         return self._mutate("UPDATE", actor_id, lambda: self.repository.update(asset, values), {"antes": previous, "despues": values})
@@ -125,14 +130,23 @@ class ActivoService:
         if values.get("mac") and not re.fullmatch(r"(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}", values["mac"]):
             raise BusinessRuleError("Formato de MAC inválido")
         for field in CATALOG_FIELDS:
+            if field == "id_modelo":
+                continue
             self._validate_catalog(field, values[field])
-        model = self.session.get(Modelo, values["id_modelo"])
+        model = self.session.scalar(
+            select(Modelo).where(Modelo.id_modelo == values["id_modelo"])
+        )
+        if model is None:
+            raise NotFoundError(f"El catálogo id_modelo={values['id_modelo']} no existe")
         if model.id_marca != values["id_marca"]:
             raise BusinessRuleError("El modelo no pertenece a la marca seleccionada")
 
     def _validate_catalog(self, field: str, entity_id: int) -> None:
         model = CATALOG_FIELDS[field]
-        if self.session.get(model, entity_id) is None:
+        catalog = self.session.scalar(
+            select(model).where(getattr(model, field) == entity_id)
+        )
+        if catalog is None:
             raise NotFoundError(f"El catálogo {field}={entity_id} no existe")
 
     def _validate_user(self, user_id: int | None) -> None:
@@ -146,8 +160,19 @@ class ActivoService:
         if state and state.nombre.casefold() == "asignado" and user_id is None:
             raise BusinessRuleError("Un activo con estado Asignado debe tener usuario responsable")
 
-    def _ensure_unique(self, placa: str, serie: str, exclude_id: int | None = None) -> None:
-        duplicate = self.repository.duplicate(placa, serie, exclude_id)
+    def _ensure_unique(
+        self,
+        placa: str,
+        serie: str,
+        mac: str | None = None,
+        exclude_id: int | None = None,
+    ) -> None:
+        duplicate = self.repository.duplicate(
+            placa,
+            serie,
+            mac=mac,
+            exclude_id=exclude_id,
+        )
         if duplicate:
             raise ConflictError(f"La {duplicate} ya está registrada")
 
@@ -156,12 +181,56 @@ class ActivoService:
 
     @staticmethod
     def _asset_snapshot(asset: Activo) -> dict:
-        return {key: getattr(asset, key) for key in ("placa", "serie", "id_tipo", "id_marca", "id_modelo", "id_estado", "id_sucursal", "id_departamento", "id_usuario")}
+        user = asset.usuario
+        return {
+            "id_activo": asset.id_activo,
+            "placa": asset.placa,
+            "serie": asset.serie,
+            "mac": asset.mac,
+            "posicion_monitor": asset.posicion_monitor,
+            "fecha_registro": asset.fecha_registro,
+            "id_tipo": asset.id_tipo,
+            "tipo_equipo": asset.tipo.nombre,
+            "id_marca": asset.id_marca,
+            "marca": asset.marca.nombre,
+            "id_modelo": asset.id_modelo,
+            "modelo": asset.modelo.nombre,
+            "id_estado": asset.id_estado,
+            "estado": asset.estado.nombre,
+            "id_sucursal": asset.id_sucursal,
+            "sucursal": asset.sucursal.nombre,
+            "id_departamento": asset.id_departamento,
+            "departamento": asset.departamento.nombre,
+            "id_usuario": asset.id_usuario,
+            "usuario": ActivoService._user_snapshot(user) if user else None,
+        }
+
+    @staticmethod
+    def _user_snapshot(user: Usuario) -> dict:
+        return {
+            "id_usuario": user.id_usuario,
+            "nombre": user.nombre,
+            "correo": user.correo,
+            "activo": user.activo,
+            "id_rol": user.id_rol,
+            "rol": user.rol.nombre,
+        }
 
     def _mutate(self, action: str, actor_id: int, mutation, details: dict) -> Activo:
         try:
             asset = mutation()
-            self.session.add(BitacoraAuditoria(accion=action, detalle=json.dumps(details, ensure_ascii=False, default=str), id_activo=asset.id_activo, id_usuario=actor_id))
+            self.session.expire(
+                asset,
+                ["tipo", "marca", "modelo", "estado", "sucursal", "departamento", "usuario"],
+            )
+            audit_details = dict(details)
+            if action == "CREATE":
+                audit_details["antes"] = None
+            audit_details["despues"] = self._asset_snapshot(asset)
+            actor = self.session.get(Usuario, actor_id)
+            if actor is not None:
+                audit_details["ejecutado_por"] = self._user_snapshot(actor)
+            self.session.add(BitacoraAuditoria(accion=action, detalle=json.dumps(audit_details, ensure_ascii=False, default=str), id_activo=asset.id_activo, id_usuario=actor_id))
             self.session.commit()
             logger.info("Activo %s: evento %s", asset.id_activo, action)
             return asset

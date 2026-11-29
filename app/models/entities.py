@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import Boolean, DateTime, FetchedValue, ForeignKey, ForeignKeyConstraint, Index, Integer, PrimaryKeyConstraint, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -57,7 +57,7 @@ class Marca(Base):
     __tablename__ = "marca"
 
     id_marca: Mapped[int] = mapped_column(Integer, primary_key=True)
-    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    nombre: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     modelos: Mapped[list["Modelo"]] = relationship(back_populates="marca")
 
 
@@ -66,10 +66,14 @@ class Modelo(Base):
 
     __tablename__ = "modelo"
 
-    id_modelo: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id_modelo: Mapped[int] = mapped_column(Integer, unique=True, nullable=False, server_default=FetchedValue())
     nombre: Mapped[str] = mapped_column(String(100), nullable=False)
     id_marca: Mapped[int] = mapped_column(ForeignKey("marca.id_marca"), nullable=False)
     marca: Mapped[Marca] = relationship(back_populates="modelos")
+    __table_args__ = (
+        PrimaryKeyConstraint("id_marca", "nombre", name="pk_modelo"),
+        UniqueConstraint("id_marca", "id_modelo", name="uq_modelo_marca_id"),
+    )
 
 
 class TipoEquipo(Base):
@@ -77,8 +81,8 @@ class TipoEquipo(Base):
 
     __tablename__ = "tipo_equipo"
 
-    id_tipo: Mapped[int] = mapped_column(Integer, primary_key=True)
-    nombre: Mapped[str] = mapped_column(String(100), nullable=False)
+    id_tipo: Mapped[int] = mapped_column(Integer, unique=True, nullable=False, server_default=FetchedValue())
+    nombre: Mapped[str] = mapped_column(String(100), primary_key=True, nullable=False)
 
 
 class EstadoEquipo(Base):
@@ -103,20 +107,25 @@ class Activo(Base):
     fecha_registro: Mapped[datetime | None] = mapped_column(DateTime(), server_default=func.current_timestamp())
     id_tipo: Mapped[int] = mapped_column(ForeignKey("tipo_equipo.id_tipo"), nullable=False)
     id_marca: Mapped[int] = mapped_column(ForeignKey("marca.id_marca"), nullable=False)
-    id_modelo: Mapped[int] = mapped_column(ForeignKey("modelo.id_modelo"), nullable=False)
+    id_modelo: Mapped[int] = mapped_column(Integer, nullable=False)
     id_estado: Mapped[int] = mapped_column(ForeignKey("estado_equipo.id_estado"), nullable=False)
     id_sucursal: Mapped[int] = mapped_column(ForeignKey("sucursal.id_sucursal"), nullable=False)
     id_departamento: Mapped[int] = mapped_column(ForeignKey("departamento.id_departamento"), nullable=False)
     id_usuario: Mapped[int | None] = mapped_column(ForeignKey("usuario.id_usuario"))
     tipo: Mapped[TipoEquipo] = relationship()
-    marca: Mapped[Marca] = relationship()
-    modelo: Mapped[Modelo] = relationship()
+    marca: Mapped[Marca] = relationship(overlaps="modelo")
+    modelo: Mapped[Modelo] = relationship(overlaps="marca")
     estado: Mapped[EstadoEquipo] = relationship()
     sucursal: Mapped[Sucursal] = relationship()
     departamento: Mapped[Departamento] = relationship()
     usuario: Mapped[Usuario | None] = relationship(back_populates="activos")
     eventos: Mapped[list["BitacoraAuditoria"]] = relationship(back_populates="activo", order_by="BitacoraAuditoria.fecha_hora")
     __table_args__ = (
+        ForeignKeyConstraint(
+            ["id_marca", "id_modelo"],
+            ["modelo.id_marca", "modelo.id_modelo"],
+            name="fk_activo_modelo_marca",
+        ),
         Index("idx_activo_serie", "serie"),
         Index("idx_activo_placa", "placa"),
     )

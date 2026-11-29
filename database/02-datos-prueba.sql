@@ -1,4 +1,4 @@
--- Datos de prueba MVP Inventario Trazable para PostgreSQL.
+-- Datos de prueba Inventario Trazable para PostgreSQL.
 -- Ejecutar en pgAdmin conectado a inventario_tecnologico.
 -- Solo usar en desarrollo/QA. El script es repetible e inserta solo faltantes.
 -- Password para todas las cuentas de prueba: SigatiDemo123!
@@ -79,7 +79,7 @@ WHERE NOT EXISTS (
 -- Estados
 INSERT INTO estado_equipo (nombre)
 SELECT demo.nombre
-FROM (VALUES ('Disponible en bodega'), ('Asignado'), ('Baja')) AS demo(nombre)
+FROM (VALUES ('Disponible en bodega'), ('Asignado'), ('En reparación'), ('Baja')) AS demo(nombre)
 WHERE NOT EXISTS (
     SELECT 1 FROM estado_equipo AS existente WHERE existente.nombre = demo.nombre
 );
